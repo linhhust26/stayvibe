@@ -1,0 +1,254 @@
+{
+  "realm": "stayvibe",
+  "displayName": "StayVibe",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "rememberMe": true,
+  "verifyEmail": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "vi",
+    "en"
+  ],
+  "defaultLocale": "vi",
+  "roles": {
+    "realm": [
+      {
+        "name": "CUSTOMER",
+        "description": "Khách đặt phòng"
+      },
+      {
+        "name": "VENDOR",
+        "description": "Chủ chuỗi / chủ khách sạn"
+      },
+      {
+        "name": "STAFF",
+        "description": "Nhân viên vận hành / lễ tân tại một chi nhánh"
+      },
+      {
+        "name": "ADMIN",
+        "description": "Quản trị sàn StayVibe"
+      }
+    ]
+  },
+  "defaultRole": {
+    "name": "default-roles-stayvibe",
+    "description": "Role mặc định của realm stayvibe",
+    "composite": true,
+    "composites": {
+      "realm": [
+        "offline_access",
+        "uma_authorization",
+        "CUSTOMER"
+      ]
+    }
+  },
+  "clients": [
+    {
+      "clientId": "stayvibe-frontend",
+      "name": "StayVibe Frontend (Next.js / NextAuth)",
+      "description": "Confidential client – Authorization Code + PKCE, secret chỉ nằm ở server Next.js",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "stayvibe-frontend-secret",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "rootUrl": "http://localhost:3000",
+      "baseUrl": "/",
+      "redirectUris": [
+        "http://localhost:3000/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3000"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience-stayvibe-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "stayvibe-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "stayvibe-api",
+      "name": "StayVibe API (Spring Boot Resource Server)",
+      "description": "Đại diện cho backend làm audience của access token; không tự đăng nhập",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "bearerOnly": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "stayvibe-api-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false
+    },
+    {
+      "clientId": "stayvibe-dev-cli",
+      "name": "StayVibe Dev CLI (chỉ môi trường dev)",
+      "description": "Public client bật Direct Access Grants để lấy token bằng curl/Postman khi demo API. TẮT ở production.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "audience-stayvibe-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "stayvibe-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "admin@stayvibe.vn",
+      "email": "admin@stayvibe.vn",
+      "firstName": "Quản trị viên",
+      "lastName": "StayVibe",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "StayVibe@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-stayvibe",
+        "ADMIN"
+      ]
+    },
+    {
+      "username": "linhquang@stayvibe.vn",
+      "email": "linhquang@stayvibe.vn",
+      "firstName": "Linh",
+      "lastName": "Quang",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "StayVibe@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-stayvibe",
+        "CUSTOMER"
+      ]
+    },
+    {
+      "username": "vendor.lotus@stayvibe.vn",
+      "email": "vendor.lotus@stayvibe.vn",
+      "firstName": "Tập đoàn Lotus",
+      "lastName": "Hospitality",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "StayVibe@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-stayvibe",
+        "VENDOR"
+      ]
+    },
+    {
+      "username": "vendor.ocean@stayvibe.vn",
+      "email": "vendor.ocean@stayvibe.vn",
+      "firstName": "Ocean Pearl",
+      "lastName": "Group",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "StayVibe@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-stayvibe",
+        "VENDOR"
+      ]
+    },
+    {
+      "username": "vendor.highland@stayvibe.vn",
+      "email": "vendor.highland@stayvibe.vn",
+      "firstName": "Highland",
+      "lastName": "Stays",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "StayVibe@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-stayvibe",
+        "VENDOR"
+      ]
+    },
+    {
+      "username": "staff@stayvibe.vn",
+      "email": "staff@stayvibe.vn",
+      "firstName": "Trần Thị Lễ",
+      "lastName": "Tân",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "StayVibe@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-stayvibe",
+        "STAFF"
+      ]
+    }
+  ]
+}

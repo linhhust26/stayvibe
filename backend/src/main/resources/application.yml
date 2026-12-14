@@ -1,0 +1,161 @@
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: stayvibe-backend
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+
+  datasource:
+    url: jdbc:postgresql://${DATABASE_HOST:localhost}:${DATABASE_PORT:5432}/${DATABASE_NAME:stayvibe}
+    username: ${DATABASE_USERNAME:postgres}
+    password: ${DATABASE_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      pool-name: StayVibeHikariPool
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+      idle-timeout: 600000
+
+
+  sql:
+    init:
+      mode: always
+      platform: postgresql
+      schema-locations:
+        - classpath:db/postgresql-booking-constraints.sql
+        - classpath:db/postgresql-phase3-migration.sql
+      separator: "@@"
+      continue-on-error: true
+
+  jpa:
+    open-in-view: false
+    defer-datasource-initialization: true
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+        default_batch_fetch_size: 50
+
+  jackson:
+    time-zone: Asia/Ho_Chi_Minh
+    serialization:
+      write-dates-as-timestamps: false
+
+  # ---------------------------------------------------------------- Keycloak (OAuth2 Resource Server)
+  # issuer-uri: giá trị claim "iss" phải khớp tuyệt đối (URL mà TRÌNH DUYỆT dùng để đăng nhập).
+  # jwk-set-uri: nơi backend tải public key để kiểm chữ ký. Tách riêng để backend chạy trong Docker
+  # có thể gọi http://keycloak:8080/... trong khi token vẫn mang iss=http://localhost:8180/...
+  # Khi khai báo jwk-set-uri, Spring không gọi discovery lúc khởi động -> backend không phụ thuộc Keycloak để start.
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/stayvibe}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/stayvibe/protocol/openid-connect/certs}
+          # Chỉ chấp nhận token được cấp CHO API này (audience mapper trên client stayvibe-frontend).
+          audiences: ${KEYCLOAK_AUDIENCE:stayvibe-api}
+
+  # ---------------------------------------------------------------- RabbitMQ
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:stayvibe}
+    password: ${RABBITMQ_PASSWORD:stayvibe}
+    virtual-host: ${RABBITMQ_VIRTUAL_HOST:stayvibe}
+    connection-timeout: 5s
+    # Publisher confirms + returns: broker xác nhận đã nhận message / báo message không route được.
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        acknowledge-mode: auto
+        prefetch: 10
+        concurrency: 2
+        max-concurrency: 5
+        # Message lỗi KHÔNG requeue vô hạn: retry có backoff trong consumer, hết lượt -> dead-letter queue.
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 4
+          initial-interval: 2s
+          multiplier: 2
+          max-interval: 20s
+
+  # ---------------------------------------------------------------- SMTP (dev: Mailpit, xem email tại http://localhost:8025)
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    default-encoding: UTF-8
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:false}
+          starttls:
+            enable: ${MAIL_STARTTLS:false}
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+
+application:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  seed:
+    enabled: ${SEED_ENABLED:true}
+  frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:3000}
+  booking:
+    # Thời gian giữ chỗ cho đơn chờ chuyển khoản. Demo nhanh: BOOKING_HOLD_DURATION=PT1M
+    hold-duration: ${BOOKING_HOLD_DURATION:PT15M}
+    # Lưới an toàn: quét định kỳ các giữ chỗ đã quá hạn nhưng chưa được worker xử lý (mất message, broker down...).
+    expiration-sweep-enabled: ${BOOKING_EXPIRATION_SWEEP_ENABLED:true}
+    expiration-sweep-interval: ${BOOKING_EXPIRATION_SWEEP_INTERVAL:PT1M}
+    expiration-sweep-grace: PT30S
+  messaging:
+    # false: không gửi lên RabbitMQ, chỉ ghi log (dùng cho test / chạy backend khi chưa có broker).
+    enabled: ${MESSAGING_ENABLED:true}
+  mail:
+    from: ${MAIL_FROM:StayVibe <no-reply@stayvibe.vn>}
+
+logging:
+  level:
+    com.stayvibe: INFO
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+  jpa:
+    show-sql: false
+
+logging:
+  level:
+    com.stayvibe: DEBUG
+    org.hibernate.SQL: INFO
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+application:
+  seed:
+    enabled: false

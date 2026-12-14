@@ -1,0 +1,26 @@
+spring:
+  datasource:
+    # LOCK_TIMEOUT đủ lớn để các luồng trong test đồng thời xếp hàng chờ khóa thay vì lỗi ngay.
+    url: jdbc:h2:mem:stayvibe;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;LOCK_TIMEOUT=20000
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  sql:
+    init:
+      mode: never
+  # Test không cần RabbitMQ thật: listener không khởi động, publisher chuyển sang chế độ ghi log.
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false
+
+application:
+  seed:
+    enabled: true
+  messaging:
+    enabled: false
+  booking:
+    expiration-sweep-enabled: false

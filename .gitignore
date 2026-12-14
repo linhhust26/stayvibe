@@ -1,0 +1,24 @@
+.DS_Store
+.idea/
+.vscode/
+
+# macOS & IDE
+.DS_Store
+.idea/
+.vscode/
+
+# Bien moi truong (chan file chua mat khau/key that, giu lai .env.example)
+.env
+.env.*
+!.env.example
+
+# Frontend (Next.js / Node)
+node_modules/
+.next/
+out/
+dist/
+build/
+
+# Backend (Java / Maven)
+target/
+*.log
