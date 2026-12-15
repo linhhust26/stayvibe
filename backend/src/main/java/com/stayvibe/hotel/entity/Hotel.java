@@ -74,6 +74,9 @@ public class Hotel extends BaseEntity {
     @Column(name = "status", nullable = false, length = 30)
     private HotelStatus status = HotelStatus.DRAFT;
 
+    @Column(name = "moderation_reason", length = 500)
+    private String moderationReason;
+
     @Column(name = "star_rating", nullable = false)
     private Integer starRating;
 

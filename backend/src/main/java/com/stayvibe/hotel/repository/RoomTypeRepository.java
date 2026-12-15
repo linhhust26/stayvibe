@@ -13,6 +13,8 @@ import java.util.Optional;
 
 public interface RoomTypeRepository extends JpaRepository<RoomType, Long> {
 
+    List<RoomType> findAllByHotelIdOrderByNameAsc(Long hotelId);
+
     List<RoomType> findAllByHotelIdAndActiveTrueOrderByBasePriceAsc(Long hotelId);
 
     /**

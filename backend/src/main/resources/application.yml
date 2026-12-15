@@ -16,7 +16,7 @@ spring:
     driver-class-name: org.postgresql.Driver
     hikari:
       pool-name: StayVibeHikariPool
-      maximum-pool-size: 10
+      maximum-pool-size: ${DATABASE_POOL_SIZE:10}
       minimum-idle: 2
       connection-timeout: 30000
       idle-timeout: 600000
@@ -29,6 +29,7 @@ spring:
       schema-locations:
         - classpath:db/postgresql-booking-constraints.sql
         - classpath:db/postgresql-phase3-migration.sql
+        - classpath:db/postgresql-product-completion.sql
       separator: "@@"
       continue-on-error: true
 
@@ -112,6 +113,18 @@ spring:
           writetimeout: 5000
 
 application:
+  keycloak-management:
+    base-uri: ${KEYCLOAK_MANAGEMENT_BASE_URI:}
+    realm: ${KEYCLOAK_MANAGEMENT_REALM:stayvibe}
+    client-id: ${KEYCLOAK_MANAGEMENT_CLIENT_ID:}
+    client-secret: ${KEYCLOAK_MANAGEMENT_CLIENT_SECRET:}
+  stomp:
+    relay-enabled: ${STOMP_RELAY_ENABLED:false}
+    host: ${STOMP_RELAY_HOST:${RABBITMQ_HOST:localhost}}
+    port: ${STOMP_RELAY_PORT:61613}
+    username: ${STOMP_RELAY_USERNAME:${spring.rabbitmq.username}}
+    password: ${STOMP_RELAY_PASSWORD:${spring.rabbitmq.password}}
+    virtual-host: ${STOMP_RELAY_VHOST:${spring.rabbitmq.virtual-host}}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
   seed:

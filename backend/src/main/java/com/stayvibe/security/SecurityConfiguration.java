@@ -50,7 +50,7 @@ public class SecurityConfiguration {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers("/error").permitAll()
+                        .requestMatchers("/error", "/actuator/health").permitAll()
                         // Handshake WebSocket mở; xác thực JWT diễn ra ở frame STOMP CONNECT (StompAuthenticationInterceptor).
                         .requestMatchers("/ws/**").permitAll()
 

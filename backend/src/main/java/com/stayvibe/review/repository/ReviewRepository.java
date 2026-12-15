@@ -11,6 +11,13 @@ import java.util.List;
 
 public interface ReviewRepository extends JpaRepository<Review, Long> {
 
+    boolean existsByBookingId(Long bookingId);
+
+    long countByHotelId(Long hotelId);
+
+    @Query("select avg(review.overallRating) from Review review where review.hotel.id = :hotelId")
+    Double averageOverallRating(Long hotelId);
+
     Page<Review> findAllByHotelId(Long hotelId, Pageable pageable);
 
     @Query("""

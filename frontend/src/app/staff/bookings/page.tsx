@@ -3,7 +3,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Building2, ServerCrash, ShieldAlert } from "lucide-react";
 import { LiveBookingBoard } from "@/components/staff/live-booking-board";
-import { getCurrentUser, getRecentHotelBookings } from "@/lib/api/back-office-api";
+import { getBookingMetrics, getCurrentUser, searchOperationsBookings } from "@/lib/api/back-office-api";
+import { BOOKING_STATUS_LABELS, parseBookingStatus } from "@/lib/booking-status";
+import { Button } from "@/components/ui/button";
 import { isMockApiEnabled } from "@/lib/api/http-client";
 import { BACK_OFFICE_ROLES, hasAnyRole, ROLE_LABELS } from "@/lib/auth/roles";
 import { getAuthSession } from "@/lib/auth/session";
@@ -15,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 interface StaffBookingsPageProps {
-  searchParams: Promise<{ hotelId?: string }>;
+  searchParams: Promise<{ hotelId?: string; q?: string; status?: string; page?: string }>;
 }
 
 /**
@@ -23,7 +25,7 @@ interface StaffBookingsPageProps {
  * → backend kiểm tra role + quyền theo chi nhánh cho cả REST và WebSocket (lớp quyết định).
  */
 export default async function StaffBookingsPage({ searchParams }: StaffBookingsPageProps) {
-  const [session, { hotelId }] = await Promise.all([getAuthSession(), searchParams]);
+  const [session, { hotelId, q, status, page }] = await Promise.all([getAuthSession(), searchParams]);
   if (!session?.accessToken || session.error) {
     redirect("/login?callbackUrl=/staff/bookings");
   }
@@ -61,7 +63,21 @@ export default async function StaffBookingsPage({ searchParams }: StaffBookingsP
   }
 
   const selectedHotel = hotels.find((hotel) => String(hotel.id) === hotelId) ?? hotels[0];
-  const initialBookings = await getRecentHotelBookings(selectedHotel.id, session.accessToken);
+  const selectedStatus = parseBookingStatus(status);
+  const pageNumber = Number(page ?? 0);
+  const safePage = Number.isSafeInteger(pageNumber) ? Math.min(100000, Math.max(0, pageNumber)) : 0;
+  const [bookings, metrics] = await Promise.all([
+    searchOperationsBookings(`/api/v1/staff/hotels/${selectedHotel.id}/bookings/search`, { q, status: selectedStatus, page: safePage }, session.accessToken),
+    getBookingMetrics(selectedHotel.id, session.accessToken),
+  ]);
+  const counts = [
+    ["Tổng số đơn", metrics.total], ["Chờ thanh toán", metrics.pendingPayment],
+    ["Đã xác nhận", metrics.confirmed], ["Đang lưu trú", metrics.checkedIn],
+    ["Nhận phòng hôm nay", metrics.arrivalsToday], ["Trả phòng hôm nay", metrics.departuresToday],
+  ];
+  function pageHref(target: number) {
+    return `/staff/bookings?${new URLSearchParams({ hotelId: String(selectedHotel.id), q: q ?? "", status: selectedStatus ?? "", page: String(target) })}`;
+  }
 
   return (
     <div className="bg-zinc-50">
@@ -90,14 +106,37 @@ export default async function StaffBookingsPage({ searchParams }: StaffBookingsP
           </nav>
         )}
 
+        <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+          {counts.map(([label, value]) => <div key={label} className="rounded-xl border bg-white p-4">
+            <dt className="text-sm text-zinc-600">{label}</dt><dd className="mt-1 text-2xl font-semibold">{value}</dd>
+          </div>)}
+        </dl>
+        <form className="my-5 flex flex-wrap items-end gap-3">
+          <input type="hidden" name="hotelId" value={selectedHotel.id} />
+          <label className="grid gap-1 text-sm font-medium">Mã đơn hoặc tên khách
+            <input name="q" defaultValue={q} maxLength={100} className="rounded-lg border bg-white px-3 py-2" />
+          </label>
+          <label className="grid gap-1 text-sm font-medium">Trạng thái
+            <select name="status" defaultValue={selectedStatus ?? ""} className="rounded-lg border bg-white px-3 py-2">
+              <option value="">Tất cả</option>
+              {Object.entries(BOOKING_STATUS_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          </label>
+          <Button type="submit" variant="outline">Tìm đơn</Button>
+        </form>
         <div className="mt-6">
           {/* key: đổi chi nhánh thì tạo lại board và kết nối STOMP tới kênh mới. */}
           <LiveBookingBoard
             key={selectedHotel.id}
             hotelId={selectedHotel.id}
             hotelName={selectedHotel.name}
-            initialBookings={initialBookings}
+            initialBookings={bookings.content}
           />
+          {bookings.totalPages > 1 && <nav aria-label="Phân trang đặt phòng" className="mt-4 flex flex-wrap items-center gap-3">
+            {bookings.page > 0 && <Button asChild variant="outline"><Link href={pageHref(Math.min(bookings.page - 1, bookings.totalPages - 1))}>Trang trước</Link></Button>}
+            <span className="text-sm">Trang {Math.min(bookings.page + 1, bookings.totalPages)} / {bookings.totalPages}</span>
+            {bookings.hasNext && <Button asChild variant="outline"><Link href={pageHref(bookings.page + 1)}>Trang sau</Link></Button>}
+          </nav>}
         </div>
       </div>
     </div>

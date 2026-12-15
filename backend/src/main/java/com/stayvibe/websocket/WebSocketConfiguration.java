@@ -27,6 +27,19 @@ public class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer 
     @Value("${application.cors.allowed-origins}")
     private String[] allowedOrigins;
 
+    @Value("${application.stomp.relay-enabled}")
+    private boolean relayEnabled;
+    @Value("${application.stomp.host}")
+    private String relayHost;
+    @Value("${application.stomp.port}")
+    private int relayPort;
+    @Value("${application.stomp.username}")
+    private String relayUsername;
+    @Value("${application.stomp.password}")
+    private String relayPassword;
+    @Value("${application.stomp.virtual-host}")
+    private String relayVirtualHost;
+
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         registry.addEndpoint("/ws").setAllowedOrigins(allowedOrigins);
@@ -34,7 +47,18 @@ public class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer 
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
-        registry.enableSimpleBroker("/topic");
+        if (relayEnabled) {
+            registry.enableStompBrokerRelay("/topic")
+                    .setRelayHost(relayHost)
+                    .setRelayPort(relayPort)
+                    .setVirtualHost(relayVirtualHost)
+                    .setClientLogin(relayUsername)
+                    .setClientPasscode(relayPassword)
+                    .setSystemLogin(relayUsername)
+                    .setSystemPasscode(relayPassword);
+        } else {
+            registry.enableSimpleBroker("/topic");
+        }
         registry.setApplicationDestinationPrefixes("/app");
     }
 

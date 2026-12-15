@@ -7,7 +7,10 @@ public enum BookingEventType {
     BOOKING_CREATED("booking.created"),
     BOOKING_PAYMENT_CONFIRMED("booking.payment-confirmed"),
     BOOKING_CANCELLED("booking.cancelled"),
-    BOOKING_EXPIRED("booking.expired");
+    BOOKING_EXPIRED("booking.expired"),
+    BOOKING_CHECKED_IN("booking.checked-in"),
+    BOOKING_CHECKED_OUT("booking.checked-out"),
+    BOOKING_NO_SHOW("booking.no-show");
 
     private final String routingKey;
 

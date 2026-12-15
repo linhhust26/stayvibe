@@ -13,6 +13,9 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
 
     List<Room> findAllByHotelIdOrderByRoomNumberAsc(Long hotelId);
 
+    @Query("select count(room) from Room room where (:ownerId is null or room.hotel.owner.id = :ownerId)")
+    long countPortfolio(Long ownerId);
+
     long countByRoomTypeIdAndStatus(Long roomTypeId, RoomStatus status);
 
     /**
@@ -24,7 +27,7 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
     @Query("""
             select room from Room room
             where room.roomType.id = :roomTypeId
-              and room.status <> com.stayvibe.hotel.entity.RoomStatus.OUT_OF_SERVICE
+              and room.status not in (com.stayvibe.hotel.entity.RoomStatus.OUT_OF_SERVICE, com.stayvibe.hotel.entity.RoomStatus.MAINTENANCE)
               and not exists (
                   select bookingRoom.id from BookingRoom bookingRoom
                   where bookingRoom.room = room
@@ -40,7 +43,7 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
             select room.roomType.id as roomTypeId, count(room) as roomCount
             from Room room
             where room.hotel.id = :hotelId
-              and room.status <> com.stayvibe.hotel.entity.RoomStatus.OUT_OF_SERVICE
+              and room.status not in (com.stayvibe.hotel.entity.RoomStatus.OUT_OF_SERVICE, com.stayvibe.hotel.entity.RoomStatus.MAINTENANCE)
               and not exists (
                   select bookingRoom.id from BookingRoom bookingRoom
                   where bookingRoom.room = room
@@ -56,7 +59,7 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
             select room.roomType.id as roomTypeId, count(room) as roomCount
             from Room room
             where room.hotel.id = :hotelId
-              and room.status <> com.stayvibe.hotel.entity.RoomStatus.OUT_OF_SERVICE
+              and room.status not in (com.stayvibe.hotel.entity.RoomStatus.OUT_OF_SERVICE, com.stayvibe.hotel.entity.RoomStatus.MAINTENANCE)
             group by room.roomType.id
             """)
     List<RoomCountProjection> countSellableRoomsByRoomType(Long hotelId);

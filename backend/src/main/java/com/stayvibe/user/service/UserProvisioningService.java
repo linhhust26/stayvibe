@@ -30,6 +30,23 @@ public class UserProvisioningService {
     private final Clock clock;
 
     @Transactional
+    public User ensureLinked(AuthenticatedUser actor) {
+        Optional<User> existing = findLinkedUser(actor);
+        if (existing.isPresent()) {
+            User user = existing.get();
+            if (user.getStatus() == UserStatus.SUSPENDED || user.getStatus() == UserStatus.DELETED) {
+                throw new AccessDeniedException("Tài khoản đã bị khóa trên hệ thống StayVibe");
+            }
+            if (actor.subject().equals(user.getKeycloakId()) && user.getRole() == actor.primaryRole()
+                    && user.isEmailVerified() == actor.emailVerified()
+                    && (!actor.emailVerified() || actor.email() == null || actor.email().equalsIgnoreCase(user.getEmail()))) {
+                return user;
+            }
+        }
+        return synchronize(actor);
+    }
+
+    @Transactional
     public User synchronize(AuthenticatedUser authenticatedUser) {
         User user = findLinkedUser(authenticatedUser).orElseGet(() -> createUser(authenticatedUser));
 
@@ -40,7 +57,7 @@ public class UserProvisioningService {
             log.info("Liên kết tài khoản {} với Keycloak subject {}", user.getEmail(), authenticatedUser.subject());
             user.setKeycloakId(authenticatedUser.subject());
         }
-        if (authenticatedUser.email() != null) {
+        if (authenticatedUser.email() != null && authenticatedUser.emailVerified()) {
             user.setEmail(authenticatedUser.email());
         }
         user.setRole(authenticatedUser.primaryRole());
@@ -53,7 +70,7 @@ public class UserProvisioningService {
     @Transactional(readOnly = true)
     public Optional<User> findLinkedUser(AuthenticatedUser authenticatedUser) {
         return userRepository.findByKeycloakId(authenticatedUser.subject())
-                .or(() -> authenticatedUser.email() == null
+                .or(() -> authenticatedUser.email() == null || !authenticatedUser.emailVerified()
                         ? Optional.empty()
                         : userRepository.findByEmailIgnoreCase(authenticatedUser.email())
                                 // Không chiếm tài khoản đã liên kết với một subject Keycloak khác.
@@ -63,8 +80,10 @@ public class UserProvisioningService {
 
     private User createUser(AuthenticatedUser authenticatedUser) {
         if (authenticatedUser.email() == null) {
-            throw new BusinessRuleException("EMAIL_CLAIM_REQUIRED",
-                    "Token Keycloak thiếu claim email – kiểm tra client scope 'email' của client stayvibe-frontend");
+            throw new BusinessRuleException("EMAIL_CLAIM_REQUIRED", "Tài khoản Keycloak thiếu địa chỉ email");
+        }
+        if (userRepository.existsByEmailIgnoreCase(authenticatedUser.email())) {
+            throw new BusinessRuleException("EMAIL_ALREADY_LINKED", "Email đang được sử dụng hoặc cần xác minh trong Keycloak");
         }
         log.info("Tạo tài khoản mới từ Keycloak: {} ({})", authenticatedUser.email(), authenticatedUser.primaryRole());
         String fullName = authenticatedUser.fullName() == null || authenticatedUser.fullName().isBlank()

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signIn, useSession } from "next-auth/react";
-import { BellRing, Building2, Heart, Loader2, LogIn, LogOut, Menu, UserPlus, UserRound } from "lucide-react";
+import { BellRing, BookOpen, Building2, Heart, Loader2, LogIn, LogOut, Menu, UserPlus, UserRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
@@ -78,6 +78,13 @@ export function UserMenu({ isTransparent }: { isTransparent: boolean }) {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            {roles.includes("CUSTOMER") && (
+              <DropdownMenuItem asChild className="cursor-pointer rounded-lg py-2.5 font-medium">
+                <Link href="/bookings"><BookOpen className="size-4" /> Lịch sử đặt phòng</Link>
+              </DropdownMenuItem>
+            )}
+            {roles.includes("VENDOR") && <DropdownMenuItem asChild><Link href="/vendor">Quản lý khách sạn</Link></DropdownMenuItem>}
+            {roles.includes("ADMIN") && <DropdownMenuItem asChild><Link href="/admin">Quản trị hệ thống</Link></DropdownMenuItem>}
             {hasAnyRole(roles, BACK_OFFICE_ROLES) && (
               <DropdownMenuItem asChild className="cursor-pointer rounded-lg py-2.5 font-medium">
                 <Link href="/staff/bookings">

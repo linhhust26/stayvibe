@@ -1,6 +1,15 @@
 package com.stayvibe.review.service;
 
 import com.stayvibe.common.dto.PageResponse;
+import com.stayvibe.common.exception.BusinessRuleException;
+import com.stayvibe.booking.entity.Booking;
+import com.stayvibe.booking.entity.BookingStatus;
+import com.stayvibe.booking.repository.BookingRepository;
+import com.stayvibe.booking.service.BookingAccessPolicy;
+import com.stayvibe.review.dto.CreateReviewRequest;
+import com.stayvibe.review.entity.Review;
+import org.springframework.security.core.Authentication;
+import java.util.Locale;
 import com.stayvibe.common.exception.ResourceNotFoundException;
 import com.stayvibe.hotel.entity.Hotel;
 import com.stayvibe.hotel.repository.HotelRepository;
@@ -41,6 +50,51 @@ public class ReviewService {
 
     private final ReviewRepository reviewRepository;
     private final HotelRepository hotelRepository;
+
+    private final BookingRepository bookingRepository;
+    private final BookingAccessPolicy bookingAccessPolicy;
+
+    public ReviewEligibility getBookingEligibility(String code, Authentication authentication) {
+        Booking booking = bookingRepository.findByBookingCode(normalizeCode(code))
+                .filter(found -> bookingAccessPolicy.isOwner(authentication, found))
+                .orElseThrow(() -> new ResourceNotFoundException("đơn đặt phòng", "mã", code));
+        boolean submitted = reviewRepository.existsByBookingId(booking.getId());
+        return new ReviewEligibility(booking.getStatus() == BookingStatus.CHECKED_OUT && !submitted, submitted);
+    }
+
+    @Transactional
+    public ReviewResponse createBookingReview(String code, CreateReviewRequest request, Authentication authentication) {
+        Booking booking = bookingRepository.findByBookingCodeForUpdate(normalizeCode(code))
+                .filter(found -> bookingAccessPolicy.isOwner(authentication, found))
+                .orElseThrow(() -> new ResourceNotFoundException("đơn đặt phòng", "mã", code));
+        if (booking.getStatus() != BookingStatus.CHECKED_OUT) {
+            throw new BusinessRuleException("STAY_NOT_COMPLETED", "Bạn chỉ có thể đánh giá sau khi trả phòng");
+        }
+        if (reviewRepository.existsByBookingId(booking.getId())) {
+            throw new BusinessRuleException("REVIEW_ALREADY_SUBMITTED", "Đơn đặt phòng này đã được đánh giá");
+        }
+
+        Hotel hotel = hotelRepository.findByIdForUpdate(booking.getHotel().getId()).orElseThrow();
+        String guestName = booking.getGuestFullName();
+        Review saved = reviewRepository.saveAndFlush(Review.builder()
+                .hotel(hotel).booking(booking).author(booking.getCustomer())
+                .authorDisplayName(guestName.substring(0, Math.min(guestName.length(), 100)))
+                .travelerType(request.travelerType()).roomTypeName(booking.getRoomType().getName())
+                .stayedOn(booking.getCheckOutDate()).overallRating(BigDecimal.valueOf(request.overallRating()))
+                .cleanlinessRating(request.cleanlinessRating()).locationRating(request.locationRating())
+                .serviceRating(request.serviceRating()).valueRating(request.valueRating())
+                .title(request.title().trim()).content(request.content().trim())
+                .build());
+        hotel.setAverageRating(toScore(reviewRepository.averageOverallRating(hotel.getId())));
+        hotel.setReviewCount(Math.toIntExact(reviewRepository.countByHotelId(hotel.getId())));
+        return ReviewResponse.fromEntity(saved);
+    }
+
+    private static String normalizeCode(String code) {
+        return code.trim().toUpperCase(Locale.ROOT);
+    }
+
+    public record ReviewEligibility(boolean eligible, boolean submitted) { }
 
     public PageResponse<ReviewResponse> getHotelReviews(Long hotelId, int page, int size) {
         ensureHotelExists(hotelId);

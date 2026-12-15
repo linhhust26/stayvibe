@@ -15,6 +15,7 @@ import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.stereotype.Component;
 
 /**
@@ -23,7 +24,7 @@ import org.springframework.stereotype.Component;
  * của Resource Server (chữ ký, exp, iss, aud).
  * <ul>
  *   <li>CONNECT: bắt buộc JWT hợp lệ.</li>
- *   <li>SUBSCRIBE: chỉ cho phép {@code /topic/hotels/{id}/bookings} khi người dùng vận hành được chi nhánh đó.</li>
+ *   <li>SUBSCRIBE: chỉ cho phép {@code /topic/hotels.{id}.bookings} khi người dùng vận hành được chi nhánh đó.</li>
  *   <li>SEND: không có destination ứng dụng nào – từ chối (kênh chỉ một chiều server → client).</li>
  * </ul>
  */
@@ -45,7 +46,7 @@ public class StompAuthenticationInterceptor implements ChannelInterceptor {
             return message;
         }
         switch (accessor.getCommand()) {
-            case CONNECT -> accessor.setUser(authenticate(accessor));
+            case CONNECT, STOMP -> accessor.setUser(authenticate(accessor));
             case SUBSCRIBE -> authorizeSubscription(accessor);
             case SEND -> throw new MessageDeliveryException("Kênh thông báo chỉ cho phép nhận");
             default -> {
@@ -62,7 +63,7 @@ public class StompAuthenticationInterceptor implements ChannelInterceptor {
         }
         try {
             return jwtAuthenticationConverter.convert(jwtDecoder.decode(authorization.substring(BEARER_PREFIX.length())));
-        } catch (JwtException exception) {
+        } catch (JwtException | OAuth2AuthenticationException exception) {
             log.debug("Từ chối kết nối WebSocket: {}", exception.getMessage());
             throw new MessageDeliveryException("Access token không hợp lệ hoặc đã hết hạn");
         }
@@ -74,6 +75,11 @@ public class StompAuthenticationInterceptor implements ChannelInterceptor {
         }
         Long hotelId = HotelNotificationDestinations.parseHotelId(accessor.getDestination())
                 .orElseThrow(() -> new MessageDeliveryException("Kênh không tồn tại: " + accessor.getDestination()));
+        for (String header : accessor.toNativeHeaderMap().keySet()) {
+            if (!java.util.Set.of("id", "destination", "receipt", "ack").contains(header)) {
+                throw new MessageDeliveryException("Header SUBSCRIBE không được phép");
+            }
+        }
         if (!hotelAccessPolicy.canOperate(authentication, hotelId)) {
             log.warn("{} bị từ chối subscribe kênh chi nhánh {}", authentication.getName(), hotelId);
             throw new MessageDeliveryException("Bạn không vận hành chi nhánh này");

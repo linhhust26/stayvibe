@@ -15,6 +15,7 @@ import { isAppRole, type AppRole } from "./roles";
  */
 
 const REFRESH_MARGIN_SECONDS = 30;
+const internalIssuer = process.env.KEYCLOAK_INTERNAL_ISSUER?.replace(/\/$/, "");
 
 function requireEnvironment(name: string): string {
   const value = process.env[name];
@@ -48,7 +49,7 @@ async function refreshAccessToken(token: JWT): Promise<JWT> {
     if (!token.refreshToken) {
       throw new Error("Không có refresh token");
     }
-    const response = await fetch(`${getKeycloakIssuer()}/protocol/openid-connect/token`, {
+    const response = await fetch(`${internalIssuer ?? getKeycloakIssuer()}/protocol/openid-connect/token`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
@@ -91,6 +92,7 @@ export const authOptions: NextAuthOptions = {
       clientId: process.env.KEYCLOAK_CLIENT_ID ?? "stayvibe-frontend",
       clientSecret: process.env.KEYCLOAK_CLIENT_SECRET ?? "",
       issuer: process.env.KEYCLOAK_ISSUER,
+      ...(internalIssuer && { wellKnown: `${internalIssuer}/.well-known/openid-configuration` }),
       checks: ["pkce", "state"],
       authorization: { params: { scope: "openid email profile" } },
     }),

@@ -1,6 +1,10 @@
 package com.stayvibe.booking.controller;
 
 import com.stayvibe.booking.dto.BookingResponse;
+import com.stayvibe.booking.dto.BookingOperationsMetrics;
+import com.stayvibe.booking.entity.BookingStatus;
+import com.stayvibe.common.dto.PageResponse;
+import org.springframework.web.bind.annotation.RequestParam;
 import com.stayvibe.booking.service.BookingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -28,6 +32,26 @@ public class StaffBookingController {
     @PreAuthorize("hasAnyRole('STAFF', 'VENDOR', 'ADMIN') and @hotelAccessPolicy.canOperate(authentication, #hotelId)")
     public List<BookingResponse> getRecentBookings(@PathVariable Long hotelId) {
         return bookingService.getRecentBookingsOfHotel(hotelId);
+    }
+
+    @GetMapping("/hotels/{hotelId}/bookings/search")
+    @PreAuthorize("@hotelAccessPolicy.canOperate(authentication, #hotelId)")
+    public PageResponse<BookingResponse> searchBookings(@PathVariable Long hotelId,
+            @RequestParam(required = false) BookingStatus status, @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "12") int size) {
+        return bookingService.searchOperationsBookings(hotelId, status, q, page, size);
+    }
+
+    @GetMapping("/hotels/{hotelId}/booking-metrics")
+    @PreAuthorize("@hotelAccessPolicy.canOperate(authentication, #hotelId)")
+    public BookingOperationsMetrics getMetrics(@PathVariable Long hotelId) {
+        return bookingService.getOperationsMetrics(hotelId);
+    }
+
+    @PostMapping("/bookings/{bookingCode}/stay-status")
+    public BookingResponse changeStayStatus(@PathVariable String bookingCode, @RequestParam BookingStatus status,
+                                            Authentication authentication) {
+        return bookingService.changeStayStatus(bookingCode, status, authentication);
     }
 
     @PostMapping("/bookings/{bookingCode}/confirm-payment")
