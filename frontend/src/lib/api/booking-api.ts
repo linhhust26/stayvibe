@@ -1,6 +1,8 @@
 import "server-only";
 
-import type { Booking, CreateBookingRequest, HotelAvailability, PriceQuote } from "@/types/booking";
+import type { PageResponse } from "@/types/hotel";
+
+import type { Booking, BookingStatus, CreateBookingRequest, HotelAvailability, PriceQuote } from "@/types/booking";
 import {
   createMockBooking,
   getMockBooking,
@@ -55,6 +57,39 @@ export function createBooking(request: CreateBookingRequest, accessToken: string
     return createMockBooking(request);
   }
   return postJson<Booking>("/api/v1/bookings", request, { accessToken });
+}
+
+export interface BookingHistoryItem {
+  bookingCode: string;
+  hotelName: string;
+  roomTypeName: string;
+  checkInDate: string;
+  checkOutDate: string;
+  totalAmount: number;
+  status: BookingStatus;
+}
+
+export function getBookingHistory(query: { status?: BookingStatus; page: number }, accessToken: string) {
+  const params = new URLSearchParams({ page: String(query.page) });
+  if (query.status) params.set("status", query.status);
+  return getJson<PageResponse<BookingHistoryItem>>(`/api/v1/bookings?${params}`, { accessToken });
+}
+
+export function cancelBooking(code: string, accessToken: string) {
+  return postJson<Booking>(`/api/v1/bookings/${encodeURIComponent(code)}/cancel`, undefined, { accessToken });
+}
+
+export async function getBookingReviewEligibility(code: string, accessToken: string) {
+  try {
+    return await getJson<{ eligible: boolean; submitted: boolean }>(`/api/v1/bookings/${encodeURIComponent(code)}/review`, { accessToken });
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 403 || error.status === 404)) return null;
+    throw error;
+  }
+}
+
+export function submitBookingReview(code: string, form: object, accessToken: string) {
+  return postJson(`/api/v1/bookings/${encodeURIComponent(code)}/review`, form, { accessToken });
 }
 
 /** Backend chỉ trả đơn cho chủ đơn hoặc nhân sự chi nhánh; người khác nhận 404. */

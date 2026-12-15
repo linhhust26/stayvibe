@@ -1,6 +1,9 @@
 package com.stayvibe.booking.controller;
 
 import com.stayvibe.booking.dto.BookingResponse;
+import com.stayvibe.booking.dto.BookingHistoryItem;
+import com.stayvibe.booking.entity.BookingStatus;
+import com.stayvibe.common.dto.PageResponse;
 import com.stayvibe.booking.dto.CreateBookingRequest;
 import com.stayvibe.booking.dto.PriceQuoteResponse;
 import com.stayvibe.booking.service.AvailabilityService;
@@ -47,7 +50,7 @@ public class BookingController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('CUSTOMER')")
     public BookingResponse createBooking(@Valid @RequestBody CreateBookingRequest request, Authentication authentication) {
-        User customer = userProvisioningService.synchronize(AuthenticatedUser.from(authentication));
+        User customer = userProvisioningService.ensureLinked(AuthenticatedUser.from(authentication));
         return bookingService.createBooking(request, customer.getId());
     }
 
@@ -67,6 +70,17 @@ public class BookingController {
     /**
      * Chỉ chủ đơn và nhân sự vận hành chi nhánh xem được (BookingAccessPolicy).
      */
+    @GetMapping
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public PageResponse<BookingHistoryItem> getCustomerBookings(
+            @RequestParam(required = false) BookingStatus status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size,
+            Authentication authentication
+    ) {
+        return bookingService.getCustomerBookings(authentication, status, page, size);
+    }
+
     @GetMapping("/{bookingCode}")
     public BookingResponse getBooking(@PathVariable String bookingCode, Authentication authentication) {
         return bookingService.getBooking(bookingCode, authentication);

@@ -35,7 +35,7 @@ public class CurrentUserController {
     @Transactional
     public CurrentUserResponse getCurrentUser(Authentication authentication) {
         AuthenticatedUser caller = AuthenticatedUser.from(authentication);
-        User user = userProvisioningService.synchronize(caller);
+        User user = userProvisioningService.ensureLinked(caller);
         return new CurrentUserResponse(
                 user.getId(),
                 user.getKeycloakId(),
@@ -50,7 +50,7 @@ public class CurrentUserController {
             return hotelRepository.findAllByStatusOrderByNameAsc(HotelStatus.ACTIVE);
         }
         List<Hotel> hotels = new ArrayList<>();
-        if (caller.hasRole(UserRole.STAFF) && user.getAssignedHotel() != null) {
+        if (caller.hasRole(UserRole.STAFF) && user.isStaffOperationsEnabled() && user.getAssignedHotel() != null) {
             hotels.add(user.getAssignedHotel());
         }
         if (caller.hasRole(UserRole.VENDOR)) {

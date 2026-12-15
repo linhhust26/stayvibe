@@ -61,23 +61,23 @@
       "protocol": "openid-connect",
       "publicClient": false,
       "clientAuthenticatorType": "client-secret",
-      "secret": "stayvibe-frontend-secret",
+      "secret": "${STAYVIBE_FRONTEND_CLIENT_SECRET}",
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "frontchannelLogout": true,
-      "rootUrl": "http://localhost:3000",
+      "rootUrl": "${STAYVIBE_FRONTEND_ORIGIN}",
       "baseUrl": "/",
       "redirectUris": [
-        "http://localhost:3000/*"
+        "${STAYVIBE_FRONTEND_ORIGIN}/api/auth/callback/keycloak"
       ],
       "webOrigins": [
-        "http://localhost:3000"
+        "${STAYVIBE_FRONTEND_ORIGIN}"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:3000/*"
+        "post.logout.redirect.uris": "${STAYVIBE_FRONTEND_ORIGIN}/*"
       },
       "protocolMappers": [
         {

@@ -143,6 +143,12 @@ public class Booking extends BaseEntity {
     @Column(name = "card_last_four_digits", length = 4)
     private String cardLastFourDigits;
 
+    @Column(name = "checked_in_at")
+    private Instant checkedInAt;
+
+    @Column(name = "checked_out_at")
+    private Instant checkedOutAt;
+
     @Column(name = "cancelled_at")
     private Instant cancelledAt;
 
@@ -212,6 +218,26 @@ public class Booking extends BaseEntity {
         this.paymentStatus = PaymentStatus.PAID;
         this.paymentTransactionReference = transactionReference;
         this.holdExpiresAt = null;
+    }
+
+    public void checkIn(Instant at) {
+        status = BookingStatus.CHECKED_IN;
+        checkedInAt = at;
+    }
+
+    public void checkOut(Instant at) {
+        status = BookingStatus.CHECKED_OUT;
+        checkedOutAt = at;
+        if (paymentMethod == PaymentMethod.PAY_AT_HOTEL && paymentStatus == PaymentStatus.UNPAID) {
+            paymentStatus = PaymentStatus.PAID;
+            paymentTransactionReference = "HOTEL-" + bookingCode;
+        }
+        releaseRooms();
+    }
+
+    public void markNoShow() {
+        status = BookingStatus.NO_SHOW;
+        releaseRooms();
     }
 
     private void releaseRooms() {

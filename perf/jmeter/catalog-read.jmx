@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3"><hashTree>
+<TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="StayVibe catalogue">
+<elementProp name="TestPlan.user_defined_variables" elementType="Arguments"><collectionProp name="Arguments.arguments">
+<elementProp name="host" elementType="Argument"><stringProp name="Argument.name">host</stringProp><stringProp name="Argument.value">${__P(host,localhost)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+<elementProp name="port" elementType="Argument"><stringProp name="Argument.name">port</stringProp><stringProp name="Argument.value">${__P(port,33000)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+<elementProp name="protocol" elementType="Argument"><stringProp name="Argument.name">protocol</stringProp><stringProp name="Argument.value">${__P(protocol,http)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+<elementProp name="users" elementType="Argument"><stringProp name="Argument.name">users</stringProp><stringProp name="Argument.value">${__P(users,10)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+<elementProp name="ramp" elementType="Argument"><stringProp name="Argument.name">ramp</stringProp><stringProp name="Argument.value">${__P(ramp,5)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+<elementProp name="duration" elementType="Argument"><stringProp name="Argument.name">duration</stringProp><stringProp name="Argument.value">${__P(duration,25)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+<elementProp name="pause_ms" elementType="Argument"><stringProp name="Argument.name">pause_ms</stringProp><stringProp name="Argument.value">${__P(pause_ms,250)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+<elementProp name="slug" elementType="Argument"><stringProp name="Argument.name">slug</stringProp><stringProp name="Argument.value">${__P(slug,)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+<elementProp name="hotel_id" elementType="Argument"><stringProp name="Argument.name">hotel_id</stringProp><stringProp name="Argument.value">${__P(hotel_id,)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+<elementProp name="room_type_id" elementType="Argument"><stringProp name="Argument.name">room_type_id</stringProp><stringProp name="Argument.value">${__P(room_type_id,)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+<elementProp name="arrival" elementType="Argument"><stringProp name="Argument.name">arrival</stringProp><stringProp name="Argument.value">${__P(arrival,)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+<elementProp name="departure" elementType="Argument"><stringProp name="Argument.name">departure</stringProp><stringProp name="Argument.value">${__P(departure,)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+</collectionProp></elementProp></TestPlan><hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="StayVibe catalogue">
+<stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+<elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController">
+<boolProp name="LoopController.continue_forever">false</boolProp><stringProp name="LoopController.loops">-1</stringProp></elementProp>
+<stringProp name="ThreadGroup.num_threads">${users}</stringProp><stringProp name="ThreadGroup.ramp_time">${ramp}</stringProp><boolProp name="ThreadGroup.scheduler">true</boolProp><stringProp name="ThreadGroup.duration">${duration}</stringProp>
+</ThreadGroup><hashTree>
+<ConstantTimer guiclass="ConstantTimerGui" testclass="ConstantTimer" testname="Request pacing"><stringProp name="ConstantTimer.delay">${pause_ms}</stringProp></ConstantTimer><hashTree/>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Hotel search">
+<elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"></collectionProp></elementProp>
+<stringProp name="HTTPSampler.domain">${host}</stringProp><stringProp name="HTTPSampler.port">${port}</stringProp><stringProp name="HTTPSampler.protocol">${protocol}</stringProp>
+<stringProp name="HTTPSampler.path">/api/v1/hotels/search?page=0&amp;size=12</stringProp><stringProp name="HTTPSampler.method">GET</stringProp><boolProp name="HTTPSampler.use_keepalive">true</boolProp><boolProp name="HTTPSampler.postBodyRaw">false</boolProp>
+<stringProp name="HTTPSampler.connect_timeout">3000</stringProp><stringProp name="HTTPSampler.response_timeout">10000</stringProp>
+</HTTPSamplerProxy><hashTree>
+
+<JSR223Assertion guiclass="TestBeanGUI" testclass="JSR223Assertion" testname="JSR223Assertion"><stringProp name="scriptLanguage">groovy</stringProp><stringProp name="cacheKey">true</stringProp><stringProp name="script">if (prev.responseCode != '200') {
+    AssertionResult.failure = true
+    AssertionResult.failureMessage = 'Expected HTTP 200, got ' + prev.responseCode
+}</stringProp></JSR223Assertion><hashTree/></hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Hotel detail">
+<elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"></collectionProp></elementProp>
+<stringProp name="HTTPSampler.domain">${host}</stringProp><stringProp name="HTTPSampler.port">${port}</stringProp><stringProp name="HTTPSampler.protocol">${protocol}</stringProp>
+<stringProp name="HTTPSampler.path">/api/v1/hotels/${slug}</stringProp><stringProp name="HTTPSampler.method">GET</stringProp><boolProp name="HTTPSampler.use_keepalive">true</boolProp><boolProp name="HTTPSampler.postBodyRaw">false</boolProp>
+<stringProp name="HTTPSampler.connect_timeout">3000</stringProp><stringProp name="HTTPSampler.response_timeout">10000</stringProp>
+</HTTPSamplerProxy><hashTree>
+
+<JSR223Assertion guiclass="TestBeanGUI" testclass="JSR223Assertion" testname="JSR223Assertion"><stringProp name="scriptLanguage">groovy</stringProp><stringProp name="cacheKey">true</stringProp><stringProp name="script">if (prev.responseCode != '200') {
+    AssertionResult.failure = true
+    AssertionResult.failureMessage = 'Expected HTTP 200, got ' + prev.responseCode
+}</stringProp></JSR223Assertion><hashTree/></hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Room availability">
+<elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"></collectionProp></elementProp>
+<stringProp name="HTTPSampler.domain">${host}</stringProp><stringProp name="HTTPSampler.port">${port}</stringProp><stringProp name="HTTPSampler.protocol">${protocol}</stringProp>
+<stringProp name="HTTPSampler.path">/api/v1/hotels/${hotel_id}/availability?checkInDate=${arrival}&amp;checkOutDate=${departure}&amp;adults=2&amp;children=0</stringProp><stringProp name="HTTPSampler.method">GET</stringProp><boolProp name="HTTPSampler.use_keepalive">true</boolProp><boolProp name="HTTPSampler.postBodyRaw">false</boolProp>
+<stringProp name="HTTPSampler.connect_timeout">3000</stringProp><stringProp name="HTTPSampler.response_timeout">10000</stringProp>
+</HTTPSamplerProxy><hashTree>
+
+<JSR223Assertion guiclass="TestBeanGUI" testclass="JSR223Assertion" testname="JSR223Assertion"><stringProp name="scriptLanguage">groovy</stringProp><stringProp name="cacheKey">true</stringProp><stringProp name="script">if (prev.responseCode != '200') {
+    AssertionResult.failure = true
+    AssertionResult.failureMessage = 'Expected HTTP 200, got ' + prev.responseCode
+}</stringProp></JSR223Assertion><hashTree/></hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Booking quote">
+<elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"></collectionProp></elementProp>
+<stringProp name="HTTPSampler.domain">${host}</stringProp><stringProp name="HTTPSampler.port">${port}</stringProp><stringProp name="HTTPSampler.protocol">${protocol}</stringProp>
+<stringProp name="HTTPSampler.path">/api/v1/bookings/quote?roomTypeId=${room_type_id}&amp;checkInDate=${arrival}&amp;checkOutDate=${departure}&amp;numberOfRooms=1</stringProp><stringProp name="HTTPSampler.method">GET</stringProp><boolProp name="HTTPSampler.use_keepalive">true</boolProp><boolProp name="HTTPSampler.postBodyRaw">false</boolProp>
+<stringProp name="HTTPSampler.connect_timeout">3000</stringProp><stringProp name="HTTPSampler.response_timeout">10000</stringProp>
+</HTTPSamplerProxy><hashTree>
+
+<JSR223Assertion guiclass="TestBeanGUI" testclass="JSR223Assertion" testname="JSR223Assertion"><stringProp name="scriptLanguage">groovy</stringProp><stringProp name="cacheKey">true</stringProp><stringProp name="script">if (prev.responseCode != '200') {
+    AssertionResult.failure = true
+    AssertionResult.failureMessage = 'Expected HTTP 200, got ' + prev.responseCode
+}</stringProp></JSR223Assertion><hashTree/></hashTree>
+</hashTree></hashTree></hashTree></jmeterTestPlan>

@@ -1,6 +1,12 @@
 package com.stayvibe.booking.service;
 
 import com.stayvibe.booking.dto.BookingResponse;
+import com.stayvibe.booking.dto.BookingHistoryItem;
+import com.stayvibe.booking.dto.BookingOperationsMetrics;
+import com.stayvibe.common.dto.PageResponse;
+import com.stayvibe.security.AuthenticatedUser;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import com.stayvibe.booking.dto.CreateBookingRequest;
 import com.stayvibe.booking.entity.Booking;
 import com.stayvibe.booking.entity.BookingStatus;
@@ -106,7 +112,7 @@ public class BookingService {
         if (existingBooking.isPresent()) {
             Booking duplicate = existingBooking.get();
             Long ownerId = duplicate.getCustomer() == null ? null : duplicate.getCustomer().getId();
-            if (!Objects.equals(ownerId, customerId)) {
+            if (!Objects.equals(ownerId, customerId) || !matchesRequestedStay(duplicate, request)) {
                 throw new BusinessRuleException("IDEMPOTENCY_KEY_CONFLICT", "Yêu cầu đặt phòng không hợp lệ, vui lòng tải lại trang");
             }
             log.info("Nhận lại request trùng idempotency key, trả về đơn {}", duplicate.getBookingCode());
@@ -166,11 +172,77 @@ public class BookingService {
      * Người không có quyền nhận 404 (không phải 403) để không lộ việc một mã đặt phòng có tồn tại.
      */
     @Transactional(readOnly = true)
+    public PageResponse<BookingHistoryItem> getCustomerBookings(Authentication authentication, BookingStatus status,
+                                                               int page, int size) {
+        AuthenticatedUser caller = AuthenticatedUser.from(authentication);
+        var rows = bookingRepository.findCustomerBookings(caller.subject(), caller.emailVerified() ? caller.email() : null,
+                status, PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 50),
+                        Sort.by(Sort.Direction.DESC, "createdAt", "id")));
+        return PageResponse.from(rows, BookingHistoryItem::fromEntity);
+    }
+
+    @Transactional(readOnly = true)
     public BookingResponse getBooking(String bookingCode, Authentication viewer) {
         Booking booking = bookingRepository.findByBookingCode(normalizeBookingCode(bookingCode))
                 .filter(found -> bookingAccessPolicy.canView(viewer, found))
                 .orElseThrow(() -> new ResourceNotFoundException("đơn đặt phòng", "mã", bookingCode));
         return BookingResponse.fromEntity(booking);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<BookingResponse> searchOperationsBookings(Long hotelId, BookingStatus status,
+                                                                  String search, int page, int size) {
+        String term = search == null ? "" : search.strip().toLowerCase(Locale.ROOT);
+        var rows = bookingRepository.searchOperationsBookings(hotelId, status, term,
+                PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 50), Sort.by(Sort.Direction.DESC, "createdAt", "id")));
+        return PageResponse.from(rows, BookingResponse::fromEntity);
+    }
+
+    @Transactional(readOnly = true)
+    public BookingOperationsMetrics getOperationsMetrics(Long hotelId) {
+        return bookingRepository.getOperationsMetrics(hotelId, LocalDate.now(clock),
+                BookingStatus.PENDING_PAYMENT, BookingStatus.CONFIRMED, BookingStatus.CHECKED_IN);
+    }
+
+    @Transactional
+    public BookingResponse changeStayStatus(String bookingCode, BookingStatus target, Authentication operator) {
+        Booking booking = lockBooking(bookingCode);
+        if (!bookingAccessPolicy.canOperate(operator, booking)) {
+            throw new ResourceNotFoundException("đơn đặt phòng", "mã", bookingCode);
+        }
+        LocalDate today = LocalDate.now(clock);
+        BookingEventType event;
+        switch (target) {
+            case CHECKED_IN -> {
+                if (booking.getStatus() != BookingStatus.CONFIRMED || today.isBefore(booking.getCheckInDate())
+                        || !today.isBefore(booking.getCheckOutDate())) {
+                    throw invalidStayTransition();
+                }
+                booking.checkIn(clock.instant());
+                event = BookingEventType.BOOKING_CHECKED_IN;
+            }
+            case CHECKED_OUT -> {
+                if (booking.getStatus() != BookingStatus.CHECKED_IN) {
+                    throw invalidStayTransition();
+                }
+                booking.checkOut(clock.instant());
+                event = BookingEventType.BOOKING_CHECKED_OUT;
+            }
+            case NO_SHOW -> {
+                if (booking.getStatus() != BookingStatus.CONFIRMED || !today.isAfter(booking.getCheckInDate())) {
+                    throw invalidStayTransition();
+                }
+                booking.markNoShow();
+                event = BookingEventType.BOOKING_NO_SHOW;
+            }
+            default -> throw invalidStayTransition();
+        }
+        publish(event, booking);
+        return BookingResponse.fromEntity(booking);
+    }
+
+    private static BusinessRuleException invalidStayTransition() {
+        return new BusinessRuleException("INVALID_STAY_TRANSITION", "Trạng thái hoặc ngày lưu trú không cho phép thao tác này");
     }
 
     @Transactional(readOnly = true)
@@ -265,6 +337,17 @@ public class BookingService {
     private Booking lockBooking(String bookingCode) {
         return bookingRepository.findByBookingCodeForUpdate(normalizeBookingCode(bookingCode))
                 .orElseThrow(() -> new ResourceNotFoundException("đơn đặt phòng", "mã", bookingCode));
+    }
+
+    private static boolean matchesRequestedStay(Booking booking, CreateBookingRequest request) {
+        return booking.getRoomType().getId().equals(request.roomTypeId())
+                && booking.getCheckInDate().equals(request.checkInDate())
+                && booking.getCheckOutDate().equals(request.checkOutDate())
+                && booking.getNumberOfRooms().equals(request.numberOfRooms())
+                && booking.getAdults().equals(request.adults())
+                && booking.getChildren() == request.childrenOrZero()
+                && booking.getPaymentMethod() == request.paymentMethod()
+                && booking.getGuestEmail().equalsIgnoreCase(request.guest().email().strip());
     }
 
     private void publish(BookingEventType type, Booking booking) {

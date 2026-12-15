@@ -42,7 +42,7 @@ public class HotelAccessPolicy {
             return false;
         }
         User user = localUser.get();
-        if (caller.hasRole(UserRole.STAFF) && user.getAssignedHotel() != null
+        if (caller.hasRole(UserRole.STAFF) && user.isStaffOperationsEnabled() && user.getAssignedHotel() != null
                 && hotelId.equals(user.getAssignedHotel().getId())) {
             return true;
         }

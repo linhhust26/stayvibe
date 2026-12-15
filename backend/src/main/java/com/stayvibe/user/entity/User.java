@@ -80,6 +80,13 @@ public class User extends BaseEntity {
     @Column(name = "email_verified", nullable = false)
     private boolean emailVerified = false;
 
+    @Builder.Default
+    @Column(name = "staff_operations_enabled", nullable = false)
+    private boolean staffOperationsEnabled = true;
+
+    @Column(name = "auth_revoked_at")
+    private Instant authRevokedAt;
+
     @Column(name = "last_login_at")
     private Instant lastLoginAt;
 

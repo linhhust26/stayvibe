@@ -1,6 +1,10 @@
 package com.stayvibe.security;
 
 import com.stayvibe.user.entity.UserRole;
+import com.stayvibe.user.entity.UserStatus;
+import com.stayvibe.user.repository.UserRepository;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.lang.NonNull;
@@ -38,13 +42,23 @@ public class KeycloakJwtAuthenticationConverter implements Converter<Jwt, Abstra
             .collect(Collectors.toUnmodifiableSet());
 
     private final String apiClientId;
+    private final UserRepository users;
 
-    public KeycloakJwtAuthenticationConverter(@Value("${spring.security.oauth2.resourceserver.jwt.audiences}") String apiClientId) {
+    public KeycloakJwtAuthenticationConverter(@Value("${spring.security.oauth2.resourceserver.jwt.audiences}") String apiClientId,
+                                               UserRepository users) {
         this.apiClientId = apiClientId;
+        this.users = users;
     }
 
     @Override
     public AbstractAuthenticationToken convert(@NonNull Jwt jwt) {
+        users.findByKeycloakId(jwt.getSubject()).ifPresent(account -> {
+            boolean revoked = account.getAuthRevokedAt() != null &&
+                    (jwt.getIssuedAt() == null || !jwt.getIssuedAt().isAfter(account.getAuthRevokedAt()));
+            if (revoked || account.getStatus() == UserStatus.SUSPENDED || account.getStatus() == UserStatus.DELETED) {
+                throw new OAuth2AuthenticationException(new OAuth2Error("invalid_token", "Phiên đăng nhập đã bị thu hồi", null));
+            }
+        });
         Collection<GrantedAuthority> authorities = Stream
                 .concat(realmRoles(jwt).stream(), clientRoles(jwt).stream())
                 .filter(BUSINESS_ROLES::contains)

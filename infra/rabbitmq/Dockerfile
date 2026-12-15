@@ -8,4 +8,4 @@ ADD --chmod=644 \
     https://github.com/rabbitmq/rabbitmq-delayed-message-exchange/releases/download/v${DELAYED_EXCHANGE_VERSION}/rabbitmq_delayed_message_exchange-${DELAYED_EXCHANGE_VERSION}.ez \
     /opt/rabbitmq/plugins/
 
-RUN rabbitmq-plugins enable --offline rabbitmq_delayed_message_exchange
+RUN rabbitmq-plugins enable --offline rabbitmq_delayed_message_exchange rabbitmq_stomp

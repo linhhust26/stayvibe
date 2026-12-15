@@ -61,6 +61,57 @@ class BookingControllerIntegrationTest {
     private RoomTypeRepository roomTypeRepository;
 
     @Test
+    void customerHistoryShowsOnlyOwnedBookingsAndFiltersByStatus() throws Exception {
+        Long roomType = BookingTestFixtures.findCheapestRoomTypeId(hotelRepository, roomTypeRepository, "may-homestay-sa-pa");
+        LocalDate date = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(12);
+        String code = readJson(postBooking(BookingTestFixtures.bookingRequest(
+                roomType, date, date.plusDays(2), 1, PaymentMethod.PAY_AT_HOTEL, null))
+                .andExpect(status().isCreated())).get("bookingCode").asText();
+
+        mockMvc.perform(get("/api/v1/bookings").with(CUSTOMER).param("status", "CONFIRMED").param("size", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[?(@.bookingCode == '%s')]".formatted(code), hasSize(1)));
+        mockMvc.perform(get("/api/v1/bookings").with(ANOTHER_CUSTOMER))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[?(@.bookingCode == '%s')]".formatted(code), hasSize(0)));
+        mockMvc.perform(get("/api/v1/bookings").with(FRONT_DESK_STAFF)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void assignedStaffCompletesStayAndOnlyOwnerCanReviewOnce() throws Exception {
+        Long hotelId = BookingTestFixtures.findHotelIdBySlug(hotelRepository, "lotus-grand-ha-noi");
+        Long roomType = BookingTestFixtures.findCheapestRoomTypeId(hotelRepository, roomTypeRepository, "lotus-grand-ha-noi");
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        String code = readJson(postBooking(BookingTestFixtures.bookingRequest(
+                roomType, today, today.plusDays(2), 1, PaymentMethod.PAY_AT_HOTEL, null))
+                .andExpect(status().isCreated())).get("bookingCode").asText();
+        String staff = "/api/v1/staff/bookings/" + code + "/stay-status";
+        String review = "/api/v1/bookings/" + code + "/review";
+        String document = """
+                {"title":"Kỳ nghỉ tốt","content":"Phục vụ chu đáo","travelerType":"FAMILY",
+                 "overallRating":9,"cleanlinessRating":9,"locationRating":8,"serviceRating":9,"valueRating":8}
+                """;
+        mockMvc.perform(post(review).with(CUSTOMER).contentType(MediaType.APPLICATION_JSON).content(document))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode", is("STAY_NOT_COMPLETED")));
+        mockMvc.perform(post(staff).with(UNRELATED_VENDOR).param("status", "CHECKED_IN")).andExpect(status().isNotFound());
+        mockMvc.perform(post(staff).with(FRONT_DESK_STAFF).param("status", "NO_SHOW")).andExpect(status().isBadRequest());
+        mockMvc.perform(post(staff).with(FRONT_DESK_STAFF).param("status", "CHECKED_IN"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status", is("CHECKED_IN")));
+        mockMvc.perform(get("/api/v1/staff/hotels/" + hotelId + "/booking-metrics").with(FRONT_DESK_STAFF))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.checkedIn", is(1)));
+        mockMvc.perform(get("/api/v1/staff/hotels/" + hotelId + "/bookings/search").with(FRONT_DESK_STAFF).param("q", code))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].bookingCode", is(code)));
+        mockMvc.perform(post(staff).with(FRONT_DESK_STAFF).param("status", "CHECKED_OUT"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.paymentStatus", is("PAID")));
+        mockMvc.perform(get(review).with(ANOTHER_CUSTOMER)).andExpect(status().isNotFound());
+        mockMvc.perform(post(review).with(CUSTOMER).contentType(MediaType.APPLICATION_JSON).content(document))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.title", is("Kỳ nghỉ tốt")));
+        mockMvc.perform(post(review).with(CUSTOMER).contentType(MediaType.APPLICATION_JSON).content(document))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode", is("REVIEW_ALREADY_SUBMITTED")));
+        mockMvc.perform(get(review).with(CUSTOMER)).andExpect(status().isOk()).andExpect(jsonPath("$.submitted", is(true)));
+    }
+
+    @Test
     void quoteAppliesServiceChargeThenValueAddedTax() throws Exception {
         Long roomTypeId = BookingTestFixtures.findCheapestRoomTypeId(hotelRepository, roomTypeRepository, "may-homestay-sa-pa");
         LocalDate checkInDate = LocalDate.now().plusDays(30);

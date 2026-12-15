@@ -126,10 +126,13 @@ export type BookingEventType =
   | "BOOKING_CREATED"
   | "BOOKING_PAYMENT_CONFIRMED"
   | "BOOKING_CANCELLED"
-  | "BOOKING_EXPIRED";
+  | "BOOKING_EXPIRED"
+  | "BOOKING_CHECKED_IN"
+  | "BOOKING_CHECKED_OUT"
+  | "BOOKING_NO_SHOW";
 
 /**
- * Payload sự kiện backend đẩy qua WebSocket STOMP (/topic/hotels/{hotelId}/bookings),
+ * Payload sự kiện backend đẩy qua WebSocket STOMP (/topic/hotels.{hotelId}.bookings),
  * nguồn từ hotel.notification.queue trên RabbitMQ.
  */
 export interface BookingEvent {

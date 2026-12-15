@@ -15,18 +15,17 @@ name: stayvibe
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: stayvibe-postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: stayvibe
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${STAYVIBE_DATABASE_PASSWORD:-postgres}
       # Dùng bởi infra/postgres/init/01-create-keycloak-database.sh
       KEYCLOAK_DB_NAME: keycloak
       KEYCLOAK_DB_USERNAME: keycloak
-      KEYCLOAK_DB_PASSWORD: keycloak
+      KEYCLOAK_DB_PASSWORD: ${STAYVIBE_KEYCLOAK_DATABASE_PASSWORD:-keycloak}
     ports:
-      - "5433:5432"
+      - "127.0.0.1:${STAYVIBE_POSTGRES_PORT:-5433}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
@@ -38,7 +37,6 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.0.7
-    container_name: stayvibe-keycloak
     restart: unless-stopped
     # start-dev: HTTP, cache cục bộ. --import-realm nạp realm "stayvibe" (roles, clients, user mẫu) ở lần chạy đầu.
     command: ["start-dev", "--import-realm"]
@@ -48,14 +46,16 @@ services:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
       KC_DB_USERNAME: keycloak
-      KC_DB_PASSWORD: keycloak
+      KC_DB_PASSWORD: ${STAYVIBE_KEYCLOAK_DATABASE_PASSWORD:-keycloak}
       # Issuer cố định = URL trình duyệt dùng, để token có iss=http://localhost:8180/realms/stayvibe
       # kể cả khi được lấy từ bên trong mạng Docker.
-      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME: ${STAYVIBE_KEYCLOAK_ADMIN_URL:-http://localhost:8180}
+      STAYVIBE_FRONTEND_ORIGIN: ${STAYVIBE_APP_URL:-http://localhost:3000}
+      STAYVIBE_FRONTEND_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-}
       KC_HTTP_ENABLED: "true"
       KC_HEALTH_ENABLED: "true"
     ports:
-      - "8180:8080"
+      - "127.0.0.1:${STAYVIBE_KEYCLOAK_PORT:-8180}:8080"
     volumes:
       - ./infra/keycloak/realm-stayvibe.json:/opt/keycloak/data/import/realm-stayvibe.json:ro
     depends_on:
@@ -78,18 +78,17 @@ services:
     build:
       context: ./infra/rabbitmq
     image: stayvibe/rabbitmq:3.13-delayed
-    container_name: stayvibe-rabbitmq
     # hostname cố định: RabbitMQ lưu dữ liệu theo tên node, đổi hostname sẽ "mất" queue trong volume.
     hostname: stayvibe-rabbitmq
     restart: unless-stopped
     environment:
       # Exchange/queue/binding do Spring Boot (RabbitAdmin) tự khai báo khi kết nối – không tạo tay.
-      RABBITMQ_DEFAULT_USER: stayvibe
-      RABBITMQ_DEFAULT_PASS: stayvibe
+      RABBITMQ_DEFAULT_USER: ${STAYVIBE_RABBITMQ_USER:-stayvibe}
+      RABBITMQ_DEFAULT_PASS: ${STAYVIBE_RABBITMQ_PASSWORD:-stayvibe}
       RABBITMQ_DEFAULT_VHOST: stayvibe
     ports:
-      - "5672:5672"     # AMQP
-      - "15672:15672"   # Management UI
+      - "127.0.0.1:${STAYVIBE_AMQP_PORT:-5672}:5672"     # AMQP
+      - "127.0.0.1:${STAYVIBE_RABBIT_UI_PORT:-15672}:15672"   # Management UI
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
@@ -100,11 +99,10 @@ services:
 
   mailpit:
     image: axllent/mailpit:v1.21
-    container_name: stayvibe-mailpit
     restart: unless-stopped
     ports:
-      - "1025:1025"     # SMTP
-      - "8025:8025"     # Web UI
+      - "127.0.0.1:${STAYVIBE_SMTP_PORT:-1025}:1025"     # SMTP
+      - "127.0.0.1:${STAYVIBE_MAILPIT_PORT:-8025}:8025"     # Web UI
     environment:
       MP_SMTP_AUTH_ACCEPT_ANY: "true"
       MP_SMTP_AUTH_ALLOW_INSECURE: "true"

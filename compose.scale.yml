@@ -1,0 +1,16 @@
+services:
+  backend-b:
+    extends:
+      file: compose.app.yml
+      service: backend-a
+    environment:
+      STAYVIBE_INSTANCE_ID: backend-b
+      SEED_ENABLED: "false"
+    depends_on:
+      backend-a: { condition: service_healthy }
+
+  gateway:
+    depends_on:
+      backend-b: { condition: service_healthy }
+    volumes:
+      - ./infra/nginx/upstream.scaled.inc:/etc/nginx/backend-upstream.inc:ro

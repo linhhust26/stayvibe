@@ -1,0 +1,79 @@
+services:
+  keycloak:
+    environment:
+      KC_HOSTNAME: ${STAYVIBE_APP_URL:-http://localhost:3000}
+      KC_HOSTNAME_ADMIN: ${STAYVIBE_KEYCLOAK_ADMIN_URL:-http://localhost:8180}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_PROXY_HEADERS: xforwarded
+      STAYVIBE_FRONTEND_ORIGIN: ${STAYVIBE_APP_URL:-http://localhost:3000}
+      STAYVIBE_FRONTEND_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?Set KEYCLOAK_CLIENT_SECRET to match the Keycloak client}
+
+  backend-a:
+    build: ./backend
+    image: stayvibe/backend:local
+    restart: unless-stopped
+    environment: &backend-env
+      DATABASE_HOST: postgres
+      DATABASE_PASSWORD: ${STAYVIBE_DATABASE_PASSWORD:-postgres}
+      DATABASE_POOL_SIZE: ${STAYVIBE_DATABASE_POOL_SIZE:-8}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: ${STAYVIBE_RABBITMQ_USER:-stayvibe}
+      RABBITMQ_PASSWORD: ${STAYVIBE_RABBITMQ_PASSWORD:-stayvibe}
+      MAIL_HOST: mailpit
+      KEYCLOAK_ISSUER_URI: ${STAYVIBE_APP_URL:-http://localhost:3000}/realms/stayvibe
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/stayvibe/protocol/openid-connect/certs
+      KEYCLOAK_MANAGEMENT_BASE_URI: http://keycloak:8080
+      KEYCLOAK_MANAGEMENT_CLIENT_ID: ${KEYCLOAK_MANAGEMENT_CLIENT_ID:-}
+      KEYCLOAK_MANAGEMENT_CLIENT_SECRET: ${KEYCLOAK_MANAGEMENT_CLIENT_SECRET:-}
+      CORS_ALLOWED_ORIGINS: ${STAYVIBE_APP_URL:-http://localhost:3000}
+      FRONTEND_BASE_URL: ${STAYVIBE_APP_URL:-http://localhost:3000}
+      BOOKING_HOLD_DURATION: ${BOOKING_HOLD_DURATION:-PT15M}
+      STOMP_RELAY_ENABLED: "true"
+      STAYVIBE_INSTANCE_ID: backend-a
+    depends_on:
+      postgres: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      mailpit: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
+      interval: 8s
+      timeout: 5s
+      start_period: 30s
+      retries: 25
+
+  frontend:
+    build: ./frontend
+    image: stayvibe/frontend:local
+    restart: unless-stopped
+    environment:
+      STAYVIBE_API_BASE_URL: http://gateway
+      NEXTAUTH_URL: ${STAYVIBE_APP_URL:-http://localhost:3000}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?Set NEXTAUTH_SECRET}
+      KEYCLOAK_ISSUER: ${STAYVIBE_APP_URL:-http://localhost:3000}/realms/stayvibe
+      KEYCLOAK_INTERNAL_ISSUER: http://keycloak:8080/realms/stayvibe
+      KEYCLOAK_CLIENT_ID: stayvibe-frontend
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?Set KEYCLOAK_CLIENT_SECRET to match the Keycloak client}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/auth/providers"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  gateway:
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${STAYVIBE_APP_PORT:-3000}:80"
+    depends_on:
+      backend-a: { condition: service_healthy }
+      frontend: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - ./infra/nginx/gateway.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./infra/nginx/upstream.single.inc:/etc/nginx/backend-upstream.inc:ro
+      - ./infra/nginx/forwarded.inc:/etc/nginx/stayvibe-forwarded.inc:ro

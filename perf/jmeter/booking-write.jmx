@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3"><hashTree>
+<TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="StayVibe booking write">
+<elementProp name="TestPlan.user_defined_variables" elementType="Arguments"><collectionProp name="Arguments.arguments">
+<elementProp name="host" elementType="Argument"><stringProp name="Argument.name">host</stringProp><stringProp name="Argument.value">${__P(host,localhost)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+<elementProp name="port" elementType="Argument"><stringProp name="Argument.name">port</stringProp><stringProp name="Argument.value">${__P(port,33000)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+<elementProp name="protocol" elementType="Argument"><stringProp name="Argument.name">protocol</stringProp><stringProp name="Argument.value">${__P(protocol,http)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+<elementProp name="users" elementType="Argument"><stringProp name="Argument.name">users</stringProp><stringProp name="Argument.value">${__P(users,10)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+<elementProp name="ramp" elementType="Argument"><stringProp name="Argument.name">ramp</stringProp><stringProp name="Argument.value">${__P(ramp,5)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+<elementProp name="duration" elementType="Argument"><stringProp name="Argument.name">duration</stringProp><stringProp name="Argument.value">${__P(duration,25)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+<elementProp name="pause_ms" elementType="Argument"><stringProp name="Argument.name">pause_ms</stringProp><stringProp name="Argument.value">${__P(pause_ms,250)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+<elementProp name="slug" elementType="Argument"><stringProp name="Argument.name">slug</stringProp><stringProp name="Argument.value">${__P(slug,)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+<elementProp name="hotel_id" elementType="Argument"><stringProp name="Argument.name">hotel_id</stringProp><stringProp name="Argument.value">${__P(hotel_id,)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+<elementProp name="room_type_id" elementType="Argument"><stringProp name="Argument.name">room_type_id</stringProp><stringProp name="Argument.value">${__P(room_type_id,)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+<elementProp name="arrival" elementType="Argument"><stringProp name="Argument.name">arrival</stringProp><stringProp name="Argument.value">${__P(arrival,)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+<elementProp name="departure" elementType="Argument"><stringProp name="Argument.name">departure</stringProp><stringProp name="Argument.value">${__P(departure,)}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+</collectionProp></elementProp></TestPlan><hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="StayVibe booking write">
+<stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+<elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController">
+<boolProp name="LoopController.continue_forever">false</boolProp><stringProp name="LoopController.loops">-1</stringProp></elementProp>
+<stringProp name="ThreadGroup.num_threads">${users}</stringProp><stringProp name="ThreadGroup.ramp_time">${ramp}</stringProp><boolProp name="ThreadGroup.scheduler">true</boolProp><stringProp name="ThreadGroup.duration">${duration}</stringProp>
+</ThreadGroup><hashTree>
+<ConstantTimer guiclass="ConstantTimerGui" testclass="ConstantTimer" testname="Request pacing"><stringProp name="ConstantTimer.delay">${pause_ms}</stringProp></ConstantTimer><hashTree/>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Create booking">
+<elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"><elementProp name="" elementType="HTTPArgument"><boolProp name="HTTPArgument.always_encode">false</boolProp><stringProp name="Argument.value">${body}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp></collectionProp></elementProp>
+<stringProp name="HTTPSampler.domain">${host}</stringProp><stringProp name="HTTPSampler.port">${port}</stringProp><stringProp name="HTTPSampler.protocol">${protocol}</stringProp>
+<stringProp name="HTTPSampler.path">/api/v1/bookings</stringProp><stringProp name="HTTPSampler.method">POST</stringProp><boolProp name="HTTPSampler.use_keepalive">true</boolProp><boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+<stringProp name="HTTPSampler.connect_timeout">3000</stringProp><stringProp name="HTTPSampler.response_timeout">10000</stringProp>
+</HTTPSamplerProxy><hashTree>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="JSON and authorization"><collectionProp name="HeaderManager.headers"><elementProp name="" elementType="Header"><stringProp name="Header.name">Content-Type</stringProp><stringProp name="Header.value">application/json</stringProp></elementProp><elementProp name="" elementType="Header"><stringProp name="Header.name">Authorization</stringProp><stringProp name="Header.value">Bearer ${bookingToken}</stringProp></elementProp></collectionProp></HeaderManager><hashTree/><JSR223PreProcessor guiclass="TestBeanGUI" testclass="JSR223PreProcessor" testname="JSR223PreProcessor"><stringProp name="scriptLanguage">groovy</stringProp><stringProp name="cacheKey">true</stringProp><stringProp name="script">import groovy.json.JsonOutput
+def token = System.getenv('STAYVIBE_JMETER_TOKEN')
+if (!token) throw new IllegalStateException('STAYVIBE_JMETER_TOKEN is required')
+vars.put('bookingToken', token)
+vars.put('body', JsonOutput.toJson([
+  idempotencyKey: UUID.randomUUID().toString(),
+  roomTypeId: vars.get('room_type_id') as Long,
+  checkInDate: vars.get('arrival'), checkOutDate: vars.get('departure'),
+  numberOfRooms: 1, adults: 2, children: 0, paymentMethod: 'PAY_AT_HOTEL',
+  guest: [fullName:'Load test fixture', email:'load-fixture@example.invalid', phoneNumber:'0900000000']
+]))</stringProp></JSR223PreProcessor><hashTree/>
+<JSR223Assertion guiclass="TestBeanGUI" testclass="JSR223Assertion" testname="JSR223Assertion"><stringProp name="scriptLanguage">groovy</stringProp><stringProp name="cacheKey">true</stringProp><stringProp name="script">import groovy.json.JsonSlurper
+if (prev.responseCode == '201') return
+if (prev.responseCode == '409' &amp;&amp;
+    new JsonSlurper().parseText(prev.responseDataAsString).errorCode == 'ROOM_UNAVAILABLE') {
+    prev.successful = true
+    return
+}
+AssertionResult.failure = true
+AssertionResult.failureMessage = 'Expected HTTP 201 or ROOM_UNAVAILABLE, got ' + prev.responseCode</stringProp></JSR223Assertion><hashTree/></hashTree>
+</hashTree></hashTree></hashTree></jmeterTestPlan>

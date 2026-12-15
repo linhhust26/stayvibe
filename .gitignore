@@ -1,7 +1,3 @@
-.DS_Store
-.idea/
-.vscode/
-
 # macOS & IDE
 .DS_Store
 .idea/
@@ -21,4 +17,25 @@ build/
 
 # Backend (Java / Maven)
 target/
+
+# Local documents, evidence and generated reports
+/docs/
+/perf/results/
+test-results/
+playwright-report/
+__pycache__/
+.cache/
+*.jtl
 *.log
+
+# Local database backups and private keys
+*.dump
+*.bak
+*.sql.gz
+*.pgdump
+*.sqlite
+*.sqlite3
+*.pem
+*.key
+*.p12
+*.pfx

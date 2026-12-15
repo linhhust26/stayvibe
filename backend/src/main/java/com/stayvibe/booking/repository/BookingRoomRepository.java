@@ -8,6 +8,8 @@ import java.time.LocalDate;
 
 public interface BookingRoomRepository extends JpaRepository<BookingRoom, Long> {
 
+    boolean existsByRoomIdAndActiveTrueAndCheckOutDateGreaterThan(Long roomId, java.time.LocalDate today);
+
     /**
      * Số cặp phòng bị gán chồng lấn – dùng trong test để khẳng định không có overbooking.
      */

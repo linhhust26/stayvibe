@@ -9,8 +9,10 @@ import { CheckoutSteps } from "@/components/checkout/checkout-steps";
 import { CopyBookingCodeButton } from "@/components/booking/copy-booking-code-button";
 import { PrintButton } from "@/components/booking/print-button";
 import { HoldCountdown } from "@/components/booking/hold-countdown";
-import { getBooking } from "@/lib/api/booking-api";
-import { getAccessToken } from "@/lib/auth/session";
+import { getBooking, getBookingReviewEligibility } from "@/lib/api/booking-api";
+import { getAuthSession } from "@/lib/auth/session";
+import { BookingReviewForm, CancelBookingButton } from "@/components/booking/booking-actions";
+import { BOOKING_STATUS_LABELS, vietnamToday } from "@/lib/booking-status";
 import { formatCurrency, formatGuestSummary, formatLongDate, formatTime } from "@/lib/format";
 import type { Booking, PaymentMethod } from "@/types/booking";
 
@@ -46,6 +48,10 @@ function heroContent(booking: Booking) {
         title: "Đã giữ chỗ – chờ thanh toán",
         description: `Phòng tại ${booking.hotel.name} đang được giữ cho bạn. Hoàn tất chuyển khoản để xác nhận đơn.`,
       };
+    case "CHECKED_IN":
+    case "CHECKED_OUT":
+    case "NO_SHOW":
+      return { icon: <CalendarCheck className="size-8" />, title: BOOKING_STATUS_LABELS[booking.status], description: booking.hotel.name };
     default:
       return {
         icon: <CircleCheck className="size-9" />,
@@ -57,12 +63,18 @@ function heroContent(booking: Booking) {
 
 export default async function BookingConfirmationPage({ params }: BookingConfirmationPageProps) {
   // Middleware đã bắt buộc đăng nhập; backend chỉ trả đơn cho chủ đơn hoặc nhân sự chi nhánh.
-  const [{ bookingCode }, accessToken] = await Promise.all([params, getAccessToken()]);
-  const booking = accessToken ? await getBooking(decodeURIComponent(bookingCode), accessToken) : null;
+  const [{ bookingCode }, session] = await Promise.all([params, getAuthSession()]);
+  const accessToken = session?.error ? undefined : session?.accessToken;
+  const booking = accessToken ? await getBooking(bookingCode, accessToken) : null;
   if (!booking) {
     notFound();
   }
 
+  const customer = Boolean(session?.user.roles.includes("CUSTOMER"));
+  const review = accessToken && customer && booking.status === "CHECKED_OUT"
+    ? await getBookingReviewEligibility(booking.bookingCode, accessToken) : null;
+  const cancellable = (booking.status === "CONFIRMED" || booking.status === "PENDING_PAYMENT")
+    && booking.checkInDate > vietnamToday();
   const isCancelled = booking.status === "CANCELLED" || booking.status === "EXPIRED";
   const hero = heroContent(booking);
   const hotelAddress = [booking.hotel.addressLine, booking.hotel.district, booking.hotel.city].filter(Boolean).join(", ");
@@ -164,7 +176,7 @@ export default async function BookingConfirmationPage({ params }: BookingConfirm
               <PaymentStatusPanel booking={booking} />
             </section>
 
-            {!isCancelled && (
+            {cancellable && (
               <p className="flex items-center gap-2 rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
                 <CalendarCheck className="size-4 shrink-0" /> Hủy miễn phí trước {formatLongDate(booking.checkInDate)}
               </p>
@@ -172,7 +184,12 @@ export default async function BookingConfirmationPage({ params }: BookingConfirm
           </aside>
         </div>
 
+        {review?.eligible && <BookingReviewForm code={booking.bookingCode} />}
+        {review?.submitted && <p className="mt-6 rounded-xl bg-emerald-50 p-4 text-emerald-800" role="status">Bạn đã đánh giá kỳ lưu trú này.</p>}
+
         <div className="mt-8 flex flex-wrap justify-center gap-3 print:hidden">
+          {cancellable && <CancelBookingButton code={booking.bookingCode} />}
+          {customer && <Button asChild variant="outline"><Link href="/bookings">Lịch sử đặt phòng</Link></Button>}
           <Button asChild className="rounded-full bg-brand-600 px-6 font-semibold hover:bg-brand-700">
             <Link href="/">Về trang chủ</Link>
           </Button>
